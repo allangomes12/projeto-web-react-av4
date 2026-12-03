@@ -1,42 +1,59 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 
+// Este componente mostra a lista de materiais escolares.
 function App() {
+  // useState guarda valores que podem mudar na tela.
   const [produtos, setProdutos] = useState([]);
-  const [mensagem, setMensagem] = useState('Carregando produtos...');
+  const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState('');
 
+  // useEffect executa esta busca quando a página abre.
   useEffect(() => {
     fetch('/api/products')
-      .then(resposta => resposta.json())
-      .then(dados => {
-        if (dados.error) {
-          setMensagem('Entre no sistema principal primeiro.');
-          return;
+      .then(resposta => {
+        if (!resposta.ok) {
+          throw new Error('Faça login na papelaria e atualize esta página.');
         }
-
-        setProdutos(dados);
-        setMensagem('');
+        return resposta.json();
       })
-      .catch(() => setMensagem('Não foi possível carregar os produtos.'));
+      .then(listaDeProdutos => {
+        setProdutos(listaDeProdutos);
+      })
+      .catch(() => {
+        setErro('Não foi possível carregar os materiais. Faça login primeiro.');
+      })
+      .finally(() => {
+        setCarregando(false);
+      });
   }, []);
 
+  // Enquanto espera o servidor, mostra uma mensagem.
+  if (carregando) {
+    return <main className="container"><p>Carregando materiais escolares...</p></main>;
+  }
+
+  // Se a busca falhar, mostra o erro.
+  if (erro) {
+    return <main className="container"><p>{erro}</p></main>;
+  }
+
+  // Quando a busca termina, mostra os produtos.
   return (
-    <main className="uk-container uk-margin-large-top">
-      <a href="http://localhost:3000" className="uk-button uk-button-text">
-        Voltar ao sistema principal
-      </a>
+    <main className="container">
+      <a href="http://localhost:3000">Voltar à papelaria</a>
+      <p className="etiqueta">PAPELARIA ESCOLAR</p>
+      <h1>Materiais escolares</h1>
+      <p>Confira os materiais disponíveis para o ano letivo.</p>
 
-      <h1 className="uk-heading-small">Produtos da loja</h1>
-      <p className="uk-text-muted">Lista feita com React.</p>
+      {produtos.length === 0 && <p>Nenhum material cadastrado.</p>}
 
-      {mensagem && <p>{mensagem}</p>}
-
-      <div className="uk-grid-small uk-child-width-1-3@m" uk-grid="true">
+      <div className="product-list">
         {produtos.map(produto => (
-          <article key={produto.id} className="uk-card uk-card-default uk-card-body">
-            <h2 className="uk-card-title">{produto.name}</h2>
+          <article className="product-card" key={produto.id}>
+            <h2>{produto.name}</h2>
             <p>{produto.description || 'Sem descrição.'}</p>
-            <strong>R$ {Number(produto.price).toFixed(2)}</strong>
+            <p>Preço: R$ {Number(produto.price).toFixed(2)}</p>
             <p>Estoque: {produto.stock}</p>
           </article>
         ))}
@@ -45,4 +62,5 @@ function App() {
   );
 }
 
+// Coloca o componente App dentro da div com id "root" do index.html.
 createRoot(document.getElementById('root')).render(<App />);

@@ -5,8 +5,16 @@ const session = require('express-session');
 const bcrypt = require('bcryptjs');
 const { Sequelize, DataTypes } = require('sequelize');
 
+// Confere se a URL do banco foi preenchida antes de iniciar o Sequelize.
+const databaseUrl = process.env.DATABASE_URL;
+
+if (!databaseUrl || !/^postgres(ql)?:\/\//i.test(databaseUrl)) {
+  console.log('Configure DATABASE_URL no arquivo .env com a URL PostgreSQL do Supabase.');
+  process.exit(1);
+}
+
 // Conecta o Sequelize ao banco PostgreSQL do Supabase.
-const sequelize = new Sequelize(process.env.DATABASE_URL, {
+const sequelize = new Sequelize(databaseUrl, {
   dialect: 'postgres',
   logging: false,
   dialectOptions: {
@@ -82,49 +90,49 @@ Product.belongsToMany(Order, { through: OrderItem });
 const tabelas = {
   users: {
     model: User,
-    nome: 'Usuários',
+    nome: 'Contas da papelaria',
     campos: ['name', 'email', 'role'],
     somenteAdmin: true
   },
   profiles: {
     model: Profile,
-    nome: 'Perfis',
+    nome: 'Perfis dos usuários',
     campos: ['phone', 'address', 'UserId'],
     somenteAdmin: true
   },
   categories: {
     model: Category,
-    nome: 'Categorias',
+    nome: 'Categorias de materiais',
     campos: ['name', 'description'],
     somenteAdmin: true
   },
   products: {
     model: Product,
-    nome: 'Produtos',
+    nome: 'Materiais escolares',
     campos: ['name', 'price', 'stock', 'description', 'CategoryId', 'SupplierId'],
     somenteAdmin: false
   },
   suppliers: {
     model: Supplier,
-    nome: 'Fornecedores',
+    nome: 'Fornecedores da papelaria',
     campos: ['name', 'email', 'phone'],
     somenteAdmin: true
   },
   customers: {
     model: Customer,
-    nome: 'Clientes',
+    nome: 'Alunos e responsáveis',
     campos: ['name', 'email', 'phone'],
     somenteAdmin: true
   },
   orders: {
     model: Order,
-    nome: 'Pedidos',
+    nome: 'Pedidos da papelaria',
     campos: ['orderDate', 'status', 'total', 'CustomerId'],
     somenteAdmin: true
   },
   orderItems: {
     model: OrderItem,
-    nome: 'Itens do pedido',
+    nome: 'Materiais de cada pedido',
     campos: ['quantity', 'unitPrice', 'OrderId', 'ProductId'],
     somenteAdmin: true
   }
@@ -309,6 +317,9 @@ async function iniciarServidor() {
   await sequelize.authenticate();
   await sequelize.sync();
 
+  // Cadastra alguns exemplos na primeira vez que o banco é iniciado.
+  await criarMateriaisDeExemplo();
+
   // Cria o administrador inicial usando os dados do arquivo .env.
   if (process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) {
     const administrador = await User.findOne({
@@ -317,7 +328,7 @@ async function iniciarServidor() {
 
     if (!administrador) {
       await User.create({
-        name: 'Administrador',
+        name: 'Administrador da papelaria',
         email: process.env.ADMIN_EMAIL,
         password: await bcrypt.hash(process.env.ADMIN_PASSWORD, 10),
         role: 'admin'
@@ -331,6 +342,62 @@ async function iniciarServidor() {
   });
 }
 
+async function criarMateriaisDeExemplo() {
+  const exemplosDeCategoria = [
+    { name: 'Cadernos', description: 'Cadernos para as matérias escolares.' },
+    { name: 'Escrita', description: 'Lápis, canetas e materiais para escrever.' },
+    { name: 'Organização', description: 'Itens para guardar e organizar os materiais.' },
+    { name: 'Arte', description: 'Materiais para desenho e pintura.' }
+  ];
+
+  const categorias = {};
+
+  for (const categoria of exemplosDeCategoria) {
+    const [registro] = await Category.findOrCreate({
+      where: { name: categoria.name },
+      defaults: categoria
+    });
+    categorias[categoria.name] = registro;
+  }
+
+  const [fornecedor] = await Supplier.findOrCreate({
+    where: { name: 'Distribuidora Escolar Central' },
+    defaults: {
+      email: 'contato@distribuidoraescolar.com',
+      phone: '(11) 3333-2222'
+    }
+  });
+
+  const exemplosDeProduto = [
+    { name: 'Caderno universitário 10 matérias', price: 29.90, stock: 30, description: 'Caderno de 200 folhas para o ano letivo.', categoria: 'Cadernos' },
+    { name: 'Caderno de desenho', price: 14.50, stock: 25, description: 'Folhas brancas para desenhos e atividades.', categoria: 'Cadernos' },
+    { name: 'Kit de lápis e borracha', price: 8.90, stock: 40, description: 'Kit básico para acompanhar as aulas.', categoria: 'Escrita' },
+    { name: 'Caneta azul', price: 2.50, stock: 100, description: 'Caneta esferográfica de ponta média.', categoria: 'Escrita' },
+    { name: 'Estojo escolar', price: 19.90, stock: 18, description: 'Estojo com espaço para lápis e canetas.', categoria: 'Organização' },
+    { name: 'Lápis de cor 12 cores', price: 16.90, stock: 22, description: 'Caixa com 12 cores para atividades artísticas.', categoria: 'Arte' }
+  ];
+
+  for (const produto of exemplosDeProduto) {
+    await Product.findOrCreate({
+      where: { name: produto.name },
+      defaults: {
+        name: produto.name,
+        price: produto.price,
+        stock: produto.stock,
+        description: produto.description,
+        CategoryId: categorias[produto.categoria].id,
+        SupplierId: fornecedor.id
+      }
+    });
+  }
+}
+
 iniciarServidor().catch(error => {
+  if (error.message.includes('password authentication failed')) {
+    console.log('O Supabase recusou a senha do banco. Confira a senha e o usuário na DATABASE_URL do arquivo .env.');
+    console.log('Se estiver usando o Shared Pooler, o usuário deve ser postgres.PROJECT_REF.');
+    return;
+  }
+
   console.log('Erro ao conectar ao banco:', error.message);
 });

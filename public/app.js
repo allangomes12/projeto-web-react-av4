@@ -1,16 +1,19 @@
-// Guarda as informações usadas pelas funções da página.
+// Elementos principais da página.
 const telaLogin = document.querySelector('#auth');
 const telaPainel = document.querySelector('#dashboard');
 const formularioLogin = document.querySelector('#auth-form');
+const formularioRegistro = document.querySelector('#record-form');
+const janela = document.querySelector('#edit-modal');
 
+// Dados que usamos enquanto o site está aberto.
 let usuario = null;
 let tabelas = [];
 let tabelaAtual = null;
+let registros = [];
 let idEmEdicao = null;
 let criandoConta = false;
-let registros = [];
 
-// Faz uma chamada para o servidor e mostra erros de forma simples.
+// Envia pedidos para o servidor.
 async function chamarServidor(url, opcoes = {}) {
   const resposta = await fetch(url, {
     headers: { 'Content-Type': 'application/json' },
@@ -18,66 +21,67 @@ async function chamarServidor(url, opcoes = {}) {
   });
   const dados = await resposta.json();
 
-  if (!resposta.ok) {
-    throw new Error(dados.error || 'Aconteceu um erro.');
-  }
-
+  if (!resposta.ok) throw new Error(dados.error || 'Aconteceu um erro.');
   return dados;
+}
+
+// Escapa texto antes de colocar conteúdo do banco na página.
+function limparTexto(texto) {
+  return String(texto ?? '').replace(/[&<>"']/g, caractere => {
+    const simbolos = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+    return simbolos[caractere];
+  });
 }
 
 function mostrarMensagem(texto, deuErro = false) {
   const aviso = document.querySelector('#toast');
   aviso.textContent = texto;
-  aviso.className = deuErro ? 'uk-alert-danger' : 'uk-alert-success';
+  aviso.className = deuErro ? 'toast error' : 'toast';
   aviso.hidden = false;
-
-  setTimeout(() => {
-    aviso.hidden = true;
-  }, 3000);
-}
-
-function mostrarLogin() {
-  telaLogin.hidden = false;
-  telaPainel.hidden = true;
-  document.querySelector('#user-area').innerHTML = '';
+  setTimeout(() => aviso.hidden = true, 3000);
 }
 
 function nomeDoCampo(campo) {
-  return campo
-    .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .replace('Id', ' (ID)');
+  const nomes = {
+    name: 'Nome',
+    email: 'E-mail',
+    role: 'Permissão',
+    phone: 'Telefone',
+    address: 'Endereço',
+    description: 'Descrição',
+    price: 'Preço (R$)',
+    stock: 'Estoque',
+    CategoryId: 'ID da categoria',
+    SupplierId: 'ID do fornecedor',
+    UserId: 'ID do usuário',
+    orderDate: 'Data do pedido',
+    status: 'Situação',
+    total: 'Total (R$)',
+    CustomerId: 'ID do aluno/responsável',
+    quantity: 'Quantidade',
+    unitPrice: 'Preço unitário (R$)',
+    OrderId: 'ID do pedido',
+    ProductId: 'ID do material'
+  };
+
+  return nomes[campo] || campo;
 }
 
-// Evita que um texto digitado pelo usuário vire código HTML na página.
-function limparTexto(texto) {
-  return String(texto ?? '').replace(/[&<>"']/g, caractere => {
-    const simbolos = {
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#39;'
-    };
-    return simbolos[caractere];
-  });
-}
-
-// Desenha as abas e as tabelas disponíveis para a pessoa conectada.
+// Mostra o painel e cria uma aba para cada tabela que a pessoa pode acessar.
 async function mostrarPainel() {
   telaLogin.hidden = true;
   telaPainel.hidden = false;
 
   document.querySelector('#user-area').innerHTML =
-    `${limparTexto(usuario.name)} <button id="sair" class="uk-button uk-button-text">Sair</button>`;
-
+    `${limparTexto(usuario.name)} <button id="sair" class="action-button">Sair</button>`;
   document.querySelector('#welcome').textContent = usuario.role === 'admin'
-    ? 'Você entrou como administrador.'
-    : 'Você pode consultar os produtos.';
+    ? 'Gerencie materiais, categorias, fornecedores e pedidos.'
+    : 'Consulte os materiais escolares disponíveis.';
 
   document.querySelector('#sair').addEventListener('click', sairDaConta);
+  document.querySelector('#add-record').hidden = usuario.role !== 'admin';
 
   tabelas = await chamarServidor('/api/resources');
-
   const listaAbas = document.querySelector('#tabs');
   const listaPaginas = document.querySelector('#pages');
 
@@ -86,67 +90,74 @@ async function mostrarPainel() {
 
   tabelas.forEach((tabela, indice) => {
     listaAbas.innerHTML += `
-      <li class="${indice === 0 ? 'uk-active' : ''}">
-        <a href="#">${limparTexto(tabela.nome)}</a>
-      </li>`;
+      <button class="tab-button ${indice === 0 ? 'active' : ''}" data-indice="${indice}">
+        ${limparTexto(tabela.nome)}
+      </button>`;
 
     listaPaginas.innerHTML += `
-      <li>
-        <div class="table-wrap">
-          <table class="uk-table uk-table-divider">
-            <thead id="cabecalho-${tabela.chave}"></thead>
-            <tbody id="linhas-${tabela.chave}"></tbody>
-          </table>
-        </div>
-      </li>`;
+      <section id="pagina-${tabela.chave}" class="table-wrap" ${indice === 0 ? '' : 'hidden'}>
+        <table>
+          <thead id="cabecalho-${tabela.chave}"></thead>
+          <tbody id="linhas-${tabela.chave}"></tbody>
+        </table>
+      </section>`;
   });
 
-  UIkit.tab(listaAbas);
-  UIkit.switcher(listaPaginas);
-
-  tabelaAtual = tabelas[0];
-  document.querySelector('#add-record').hidden = usuario.role !== 'admin';
-
-  // Ao escolher uma aba, carregamos os dados daquela tabela.
-  document.querySelectorAll('#tabs a').forEach((aba, indice) => {
-    aba.addEventListener('click', () => {
-      tabelaAtual = tabelas[indice];
-      carregarRegistros();
+  document.querySelectorAll('.tab-button').forEach(botao => {
+    botao.addEventListener('click', () => {
+      abrirAba(Number(botao.dataset.indice));
     });
   });
+
+  tabelaAtual = tabelas[0];
+  await carregarRegistros();
+}
+
+// Abre uma aba e carrega os registros dela.
+async function abrirAba(indice) {
+  tabelaAtual = tabelas[indice];
+
+  document.querySelectorAll('.tab-button').forEach(botao => {
+    botao.classList.remove('active');
+  });
+  document.querySelectorAll('.tab-button')[indice].classList.add('active');
+
+  document.querySelectorAll('#pages section').forEach(pagina => {
+    pagina.hidden = true;
+  });
+  document.querySelector(`#pagina-${tabelaAtual.chave}`).hidden = false;
 
   await carregarRegistros();
 }
 
+// Busca os registros no servidor e coloca os dados na tabela HTML.
 async function carregarRegistros() {
   if (!tabelaAtual) return;
 
   registros = await chamarServidor(`/api/${tabelaAtual.chave}`);
-
   const cabecalho = document.querySelector(`#cabecalho-${tabelaAtual.chave}`);
   const linhas = document.querySelector(`#linhas-${tabelaAtual.chave}`);
-  const campos = tabelaAtual.campos;
 
   cabecalho.innerHTML = `
     <tr>
       <th>ID</th>
-      ${campos.map(campo => `<th>${limparTexto(nomeDoCampo(campo))}</th>`).join('')}
+      ${tabelaAtual.campos.map(campo => `<th>${limparTexto(nomeDoCampo(campo))}</th>`).join('')}
       ${usuario.role === 'admin' ? '<th>Ações</th>' : ''}
     </tr>`;
 
   if (registros.length === 0) {
-    linhas.innerHTML = '<tr><td>Nenhum registro cadastrado.</td></tr>';
+    linhas.innerHTML = '<tr><td>Não há registros ainda.</td></tr>';
     return;
   }
 
   linhas.innerHTML = registros.map(registro => `
     <tr>
       <td>${registro.id}</td>
-      ${campos.map(campo => `<td>${limparTexto(registro[campo])}</td>`).join('')}
+      ${tabelaAtual.campos.map(campo => `<td>${limparTexto(registro[campo])}</td>`).join('')}
       ${usuario.role === 'admin' ? `
         <td>
-          <button class="uk-button uk-button-text editar" data-id="${registro.id}">Editar</button>
-          <button class="uk-button uk-button-text excluir" data-id="${registro.id}">Excluir</button>
+          <button class="action-button editar" data-id="${registro.id}">Editar</button>
+          <button class="action-button delete-button excluir" data-id="${registro.id}">Excluir</button>
         </td>` : ''}
     </tr>`).join('');
 
@@ -159,37 +170,41 @@ async function carregarRegistros() {
   });
 }
 
+// Cria os campos do formulário para adicionar ou editar.
 function abrirFormulario(id = null) {
   idEmEdicao = id;
   const registro = registros.find(item => item.id === id) || {};
   const campos = [...tabelaAtual.campos];
 
-  // Ao criar um usuário, também precisamos pedir a senha.
-  if (tabelaAtual.chave === 'users' && id === null) {
-    campos.push('password');
-  }
+  if (tabelaAtual.chave === 'users' && id === null) campos.push('password');
 
-  document.querySelector('#modal-title').textContent = id
-    ? 'Editar registro'
-    : 'Novo registro';
-
+  document.querySelector('#modal-title').textContent = id ? 'Editar registro' : 'Novo registro';
   document.querySelector('#record-fields').innerHTML = campos.map(campo => `
-    <div class="uk-margin">
-      <label class="uk-form-label" for="campo-${campo}">${limparTexto(nomeDoCampo(campo))}</label>
-      <input class="uk-input" id="campo-${campo}" name="${campo}"
-        type="${tipoDoCampo(campo)}" value="${limparTexto(registro[campo])}"
-        ${campo === 'password' ? 'required' : ''}>
+    <div class="form-field">
+      <label for="campo-${campo}">${limparTexto(nomeDoCampo(campo))}</label>
+      <input id="campo-${campo}" name="${campo}" type="${tipoDoCampo(campo)}"
+        value="${limparTexto(registro[campo])}"
+        ${campo === 'password' ? 'required' : ''}
+        ${tipoDoCampo(campo) === 'number' ? `step="${passoDoCampo(campo)}"` : ''}>
     </div>`).join('');
 
-  UIkit.modal('#edit-modal').show();
+  janela.showModal();
 }
 
 function tipoDoCampo(campo) {
   if (campo === 'password') return 'password';
   if (campo === 'email') return 'email';
-  if (['price', 'total', 'unitPrice', 'stock', 'quantity'].includes(campo)) return 'number';
+  if ([
+    'price', 'total', 'unitPrice', 'stock', 'quantity',
+    'CategoryId', 'SupplierId', 'UserId', 'CustomerId', 'OrderId', 'ProductId'
+  ].includes(campo)) return 'number';
   if (campo === 'orderDate') return 'date';
   return 'text';
+}
+
+function passoDoCampo(campo) {
+  if (['price', 'total', 'unitPrice'].includes(campo)) return '0.01';
+  return '1';
 }
 
 async function excluirRegistro(id) {
@@ -207,10 +222,12 @@ async function excluirRegistro(id) {
 async function sairDaConta() {
   await chamarServidor('/api/logout', { method: 'POST' });
   usuario = null;
-  mostrarLogin();
+  telaLogin.hidden = false;
+  telaPainel.hidden = true;
+  document.querySelector('#user-area').innerHTML = '';
 }
 
-// Alterna entre a tela de entrar e a de criar conta.
+// Alterna entre entrar e criar uma conta.
 document.querySelector('#show-login').addEventListener('click', () => {
   criandoConta = false;
   document.querySelector('#name-field').hidden = true;
@@ -221,7 +238,7 @@ document.querySelector('#show-register').addEventListener('click', () => {
   document.querySelector('#name-field').hidden = false;
 });
 
-// Envia o formulário para entrar ou criar uma conta.
+// Envia os dados de login ou cadastro para o servidor.
 formularioLogin.addEventListener('submit', async evento => {
   evento.preventDefault();
   const dados = Object.fromEntries(new FormData(formularioLogin));
@@ -238,28 +255,23 @@ formularioLogin.addEventListener('submit', async evento => {
   }
 });
 
-// Abre o formulário para adicionar um registro.
-document.querySelector('#add-record').addEventListener('click', () => {
-  abrirFormulario();
-});
+document.querySelector('#add-record').addEventListener('click', () => abrirFormulario());
+document.querySelector('#cancel-modal').addEventListener('click', () => janela.close());
 
-// Salva um registro novo ou atualiza o que está sendo editado.
-document.querySelector('#record-form').addEventListener('submit', async evento => {
+// Salva um registro novo ou as alterações de um registro.
+formularioRegistro.addEventListener('submit', async evento => {
   evento.preventDefault();
-
-  const dados = Object.fromEntries(new FormData(evento.target));
+  const dados = Object.fromEntries(new FormData(formularioRegistro));
   const rota = idEmEdicao
     ? `/api/${tabelaAtual.chave}/${idEmEdicao}`
     : `/api/${tabelaAtual.chave}`;
-  const metodo = idEmEdicao ? 'PUT' : 'POST';
 
   try {
     await chamarServidor(rota, {
-      method: metodo,
+      method: idEmEdicao ? 'PUT' : 'POST',
       body: JSON.stringify(dados)
     });
-
-    UIkit.modal('#edit-modal').hide();
+    janela.close();
     mostrarMensagem('Registro salvo.');
     await carregarRegistros();
   } catch (erro) {
@@ -267,12 +279,10 @@ document.querySelector('#record-form').addEventListener('submit', async evento =
   }
 });
 
-// Se a pessoa já entrou, abre direto o painel.
-chamarServidor('/api/me')
-  .then(pessoa => {
-    if (pessoa) {
-      usuario = pessoa;
-      mostrarPainel();
-    }
-  })
-  .catch(() => {});
+// Mantém a sessão quando a página é atualizada.
+chamarServidor('/api/me').then(pessoa => {
+  if (pessoa) {
+    usuario = pessoa;
+    mostrarPainel();
+  }
+}).catch(() => { });
