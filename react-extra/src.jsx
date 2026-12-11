@@ -30,28 +30,28 @@ function App() {
 
   // Enquanto espera o servidor, mostra uma mensagem.
   if (carregando) {
-    return <main className="container"><p>Carregando materiais escolares...</p></main>;
+    return <main className="container uk-container"><p>Carregando materiais escolares...</p></main>;
   }
 
   // Se a busca falhar, mostra o erro.
   if (erro) {
-    return <main className="container"><p>{erro}</p></main>;
+    return <main className="container uk-container"><p>{erro}</p></main>;
   }
 
   // Quando a busca termina, mostra os produtos.
   return (
-    <main className="container">
-      <a href="http://localhost:3000">Voltar à papelaria</a>
+    <main className="container uk-container">
+      <a href="http://localhost:3000" className="uk-button uk-button-text">Voltar à papelaria</a>
       <p className="etiqueta">PAPELARIA ESCOLAR</p>
-      <h1>Materiais escolares</h1>
-      <p>Confira os materiais disponíveis para o ano letivo.</p>
+      <h1 className="uk-heading-small">Materiais escolares</h1>
+      <p className="uk-text-muted">Confira os materiais disponíveis para o ano letivo.</p>
 
       {produtos.length === 0 && <p>Nenhum material cadastrado.</p>}
 
       <div className="product-list">
         {produtos.map(produto => (
-          <article className="product-card" key={produto.id}>
-            <h2>{produto.name}</h2>
+          <article className="product-card uk-card uk-card-default uk-card-body" key={produto.id}>
+            <h2 className="uk-card-title">{produto.name}</h2>
             <p>{produto.description || 'Sem descrição.'}</p>
             <p>Preço: R$ {Number(produto.price).toFixed(2)}</p>
             <p>Estoque: {produto.stock}</p>

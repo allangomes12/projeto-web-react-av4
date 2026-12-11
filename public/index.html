@@ -5,65 +5,110 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Papelaria Escolar</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/uikit@3.21.16/dist/css/uikit.min.css">
   <link rel="stylesheet" href="/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/uikit@3.21.16/dist/js/uikit.min.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 
 <body>
-  <header class="topo">
-    <a class="logo" href="/">✏️ Papelaria Escolar</a>
-    <div id="user-area"></div>
+  <header class="topo uk-navbar-container">
+    <nav class="uk-container uk-navbar" uk-navbar>
+      <div class="uk-navbar-left"><a class="logo uk-navbar-item" href="/">✏️ Papelaria Escolar</a></div>
+      <div id="user-area" class="uk-navbar-right uk-navbar-item"></div>
+    </nav>
   </header>
 
-  <main class="container">
-    <section id="auth" class="card auth-card">
+  <main class="container uk-container">
+    <section id="auth" class="card auth-card uk-card uk-card-default uk-card-body">
       <p class="etiqueta">MATERIAIS PARA APRENDER E CRIAR</p>
       <h1>Bem-vindo à papelaria!</h1>
-      <p>Entre na sua conta para ver os materiais escolares.</p>
+      <p>Entre com sua conta de usuário, administrador ou supervisor. O sistema abrirá a área permitida para seu perfil.</p>
 
-      <div class="button-row">
-        <button id="show-login" class="button">Entrar</button>
-        <button id="show-register" class="button button-light">Criar conta</button>
-      </div>
+      <button id="show-register" class="button button-light uk-button uk-button-default">
+        Criar conta de usuário
+      </button>
 
-      <form id="auth-form">
-        <div id="name-field" class="form-field" hidden>
-          <label for="name">Nome</label>
-          <input id="name" name="name">
-        </div>
+      <form id="auth-form" class="uk-form-stacked">
         <div class="form-field">
           <label for="email">E-mail</label>
-          <input id="email" name="email" type="email" required>
+          <input id="email" name="email" type="email" class="uk-input" required>
         </div>
         <div class="form-field">
           <label for="password">Senha</label>
-          <input id="password" name="password" type="password" minlength="6" required>
+          <input id="password" name="password" type="password" class="uk-input" minlength="6" required>
         </div>
-        <button class="button full-width">Continuar</button>
+        <button class="button full-width uk-button uk-button-primary">Entrar</button>
+      </form>
+
+      <form id="register-form" class="uk-form-stacked" hidden>
+        <div class="form-field">
+          <label for="new-name">Nome</label>
+          <input id="new-name" name="name" class="uk-input" required>
+        </div>
+        <div class="form-field">
+          <label for="new-email">E-mail</label>
+          <input id="new-email" name="email" type="email" class="uk-input" required>
+        </div>
+        <div class="form-field">
+          <label for="new-password">Senha (mínimo 6 caracteres)</label>
+          <input id="new-password" name="password" type="password" class="uk-input" minlength="6" required>
+        </div>
+        <button class="button full-width uk-button uk-button-primary">Criar conta</button>
+        <button id="show-login" type="button" class="button button-light uk-button uk-button-default">
+          Voltar para entrar
+        </button>
       </form>
       <p id="auth-message" class="error"></p>
     </section>
 
-    <section id="dashboard" hidden>
+    <section id="dashboard" class="uk-card uk-card-default uk-card-body" hidden>
       <div class="page-heading">
         <div>
           <h1>Painel da papelaria</h1>
           <p id="welcome"></p>
         </div>
-        <button id="add-record" class="button">+ Novo registro</button>
+        <button id="add-record" class="button uk-button uk-button-primary" hidden>+ Adicionar</button>
       </div>
       <nav id="tabs" class="tabs"></nav>
       <div id="pages"></div>
     </section>
   </main>
 
-  <dialog id="edit-modal" class="modal">
+  <dialog id="edit-modal" class="modal uk-card uk-card-default uk-card-body">
     <h2 id="modal-title">Registro</h2>
     <form id="record-form">
       <div id="record-fields"></div>
       <div class="button-row">
         <button class="button">Salvar</button>
         <button id="cancel-modal" type="button" class="button button-light">Cancelar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="account-modal" class="modal uk-card uk-card-default uk-card-body">
+    <h2>Minha conta</h2>
+    <p>Nome: <strong id="account-name"></strong></p>
+    <p>E-mail: <strong id="account-email"></strong></p>
+    <p>Senha: <strong>••••••••</strong> <span class="uk-text-muted">(oculta)</span></p>
+    <p class="uk-text-muted">Para alterar e-mail ou senha, confirme sua senha atual.</p>
+    <form id="account-form" class="uk-form-stacked">
+      <div class="form-field">
+        <label for="current-password">Senha atual</label>
+        <input id="current-password" name="currentPassword" type="password" class="uk-input" required>
+      </div>
+      <div class="form-field">
+        <label for="account-new-email">Novo e-mail (opcional)</label>
+        <input id="account-new-email" name="newEmail" type="email" class="uk-input">
+      </div>
+      <div class="form-field">
+        <label for="account-new-password">Nova senha (opcional)</label>
+        <input id="account-new-password" name="newPassword" type="password" minlength="6" class="uk-input">
+      </div>
+      <p id="account-error" class="error"></p>
+      <div class="button-row">
+        <button class="button uk-button uk-button-primary">Salvar alteração</button>
+        <button id="close-account" type="button" class="button button-light uk-button uk-button-default">Fechar</button>
       </div>
     </form>
   </dialog>

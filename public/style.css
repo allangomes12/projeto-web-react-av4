@@ -147,6 +147,40 @@ input {
     overflow-x: auto;
 }
 
+.cart-box {
+    max-width: 700px;
+    margin: 28px 0 4px auto;
+    padding: 20px;
+    background: #fff9e6;
+    border: 1px solid #f2d680;
+    border-radius: 8px;
+}
+
+.cart-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid #eadcae;
+}
+
+.cart-change,
+.cart-remove {
+    padding: 6px 10px;
+    background: white;
+    border: 1px solid #d7c98e;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.cart-total {
+    margin: 16px 0;
+    text-align: right;
+    font-size: 18px;
+    font-weight: bold;
+}
+
 table {
     width: 100%;
     border-collapse: collapse;
@@ -185,6 +219,10 @@ th {
     border-radius: 10px;
     box-shadow: 0 8px 40px #0003;
     overflow-y: auto;
+}
+
+.modal:not([open]) {
+    display: none !important;
 }
 
 .modal::backdrop {
